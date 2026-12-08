@@ -3,7 +3,15 @@ from fastapi import APIRouter, Depends
 
 from core.access import allow
 from core.db import transaction
-from domain import correction_requests, listening_register, school_calendar, silence_calendar, timetable_slots, transition_archive
+from domain import (
+    correction_requests,
+    directive_register,
+    listening_register,
+    school_calendar,
+    silence_calendar,
+    timetable_slots,
+    transition_archive,
+)
 from domain.contracts import DayInput, ObservationInput, SilenceInput
 
 router = APIRouter(tags=["校区时刻、听证与告知静默"])
@@ -33,6 +41,8 @@ def docket(code: str, _actor=Depends(allow())):
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         day = school_calendar.day(conn, code)
         return {"day": day, "timeline": timetable_slots.timeline(conn, day), "silence": silence_calendar.windows(conn, code),
+                "directives": directive_register.list_directives(conn, code),
+                "directive_corrections": directive_register.list_corrections(conn, code),
                 "change_requests": correction_requests.list_for_day(conn, code)}
 
 

@@ -29,7 +29,14 @@ docker compose exec -T backend python -m scripts.seed_demo
 
 用 `docker compose port gateway 80` 查网关，`GET /health` 检查服务，`GET /openapi.json` 为契约。通过 `POST /auth/login` 传 `username`、`password` 获取 Bearer Token。演示账号 `admin`、`operator`、`viewer` 的密码为 `admin-wangxu-demo`、`operator-wangxu-demo`、`viewer-wangxu-demo`。
 
-查看 `GET /school-timetables`，`POST /bell-days` 开当天案卷。值班录 `/bell-days/{code}/observations`，管理员登记 `/silence`。通过 `/monitor-runs` 计算，`GET /jobs/{id}` 查分类，`/change-requests` 提交后由管理员使用 `/bell-change-requests/{code}/approval` 核准。 `/bell-days/{code}/archive` 可归档结果。
+查看 `GET /school-timetables`，`POST /bell-days` 开当天案卷。值班录 `/bell-days/{code}/observations`，管理员登记 `/silence`。公告静默登记在 `/bell-days/{code}/directives`，静默更正写入 `/bell-days/{code}/directive-corrections`。通过 `/monitor-runs` 计算，`GET /jobs/{id}` 查分类，`/change-requests` 提交后由管理员使用 `/bell-change-requests/{code}/approval` 核准。 `/bell-days/{code}/archive` 可归档结果。
+
+## 公告裁决与静默更正
+
+公告按到达顺序静默登记（`received_seq` 自增），只影响其写明窗口内的铃；窗口外的铃既不被引用也不受保护。当同一时刻同时被「疏散响铃」和「考试停铃」覆盖且校内未指定优先级时，监查按**响铃优先**裁决：漏报会困住放学离校者，代价高于误派一趟，结论里的 `applied_directive_ref` 写明采用哪份公告。每只铃在一次监查中只有一种结果（`verdict`）。
+
+静默更正是只追加日志，三种动作：`retract`（撤回指令）、`supersede`（替换指令与窗口）、`clarify`（仅备注，不改指令）。更正只作用于**尚未发出**的监查；已经成功的 job 保留其结果快照，原结论不变。同一 `idempotency_key` 重试返回原记录、不重复产生义务，且更正不能凭空创建指令。裁决逻辑在不依赖数据库的 `domain/directives.py`，由 `tests/test_directives.py` 锁定规则。
+
 
 | 部件 | 用途 |
 |---|---|

@@ -1,5 +1,6 @@
 """Run the campus listening review asynchronously against the operative day schedule."""
 from core.jobs import enqueue
+from domain import directive_register
 from domain.missing_bells import scan
 from domain.school_calendar import editable
 from domain.silence_calendar import windows
@@ -14,4 +15,11 @@ def submit(conn, code):
 
 def review(conn, code):
     day = editable(conn, code)
-    return scan(day, timeline(conn, day), windows(conn, code), sequences(conn, day))
+    return scan(
+        day,
+        timeline(conn, day),
+        windows(conn, code),
+        sequences(conn, day),
+        directive_register.list_directives(conn, code),
+        directive_register.list_corrections(conn, code),
+    )

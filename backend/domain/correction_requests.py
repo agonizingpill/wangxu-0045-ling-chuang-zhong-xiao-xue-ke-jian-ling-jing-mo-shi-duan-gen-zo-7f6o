@@ -1,5 +1,7 @@
 """Record cabinet-checked timing requests only for a model flag with unmoved witnesses."""
 from core.errors import DomainError
+from domain import directive_register
+from domain.directives import active_directives, operative_directive
 from domain.school_calendar import editable
 from domain.silence_calendar import covering, windows
 from domain.timetable_slots import timeline
@@ -11,7 +13,16 @@ def live_missing(conn, day, slot, observation_id, prior):
     target = schedule[index] if index is not None else None
     if not target or target["reading_id"] != observation_id or target["heard"] != "quiet":
         raise DomainError(409, "Latest independent listening evidence no longer supports this request")
-    if covering(windows(conn, day["code"]), target["scheduled_minute"]):
+    active = active_directives(
+        directive_register.list_directives(conn, day["code"]),
+        directive_register.list_corrections(conn, day["code"]),
+    )
+    chosen = operative_directive(active, target["scheduled_minute"])
+    if chosen is not None:
+        if chosen["instruction"] == "silence":
+            raise DomainError(409, "An instructed school pause protects this bell from a missing request")
+        # An operative ring directive keeps the bell in scope: a quiet witness is a true miss.
+    elif covering(windows(conn, day["code"]), target["scheduled_minute"]):
         raise DomainError(409, "Announced silence precludes a missing bell request")
     previous = (schedule[index - 1]["heard"] or "unobserved") if index else "start"
     if previous != prior:
